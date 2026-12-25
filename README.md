@@ -95,13 +95,3 @@ uv pip install --python .neural/Scripts/python.exe -r neural.txt
 | [neural/](neural/) | Дообучение RuBERT, прогнозы и два режима Llama |
 | [analysis/](analysis/) | Сравнение моделей, кросс-валидация, интервалы, проверка результатов и PDF |
 | [tests/](tests/) | Тесты отбора текстов, генерации и расчёта метрик |
-
-## Сборка отчёта
-
-Структура следует [шаблону курса в Overleaf](https://www.overleaf.com/read/vyqdnhjfjnwh). PDF собирается в Windows с установленными Arial и Arial Bold. Имена и группы берутся из [team.csv](team.csv). Заполните поля name и group в строках 1–4, сохраняя номера участников. Пустые поля отображаются как линии для заполнения.
-
-~~~powershell
-.venv/Scripts/python -m analysis.report
-~~~
-
-Команда обновляет report.pdf. Таблицы и графики строятся из CSV. После нового эксперимента сверьте численные выводы в [тексте отчёта](analysis/report.py) с обновлёнными результатами.
