@@ -7,6 +7,7 @@ from pathlib import Path
 
 from corpus.dataset import arguments, groq, key, read, ruatd
 from corpus.ollama_client import LLAMA, QWEN, request_text
+from corpus.split import excluded_texts
 
 PROMPTS = {
     "paraphrase": "Перефразируй текст, сохранив смысл.",
@@ -18,14 +19,17 @@ HEADER = ("id", "source", "model", "task", "text", "is_machine")
 def sample_sources(root):
     external = groq()
     training = ruatd(root, "train")
-    if not external or not training:
+    validation = ruatd(root, "val")
+    if not external or not training or not validation:
         return None
-    original_filter = {row["id"].rsplit("_", 1)[-1] for row in external}
-    seen = {key(row["Text"]) for row in training}
+    seen = excluded_texts(validation, external)
+    if seen is None:
+        return None
+    seen.update(key(row["Text"]) for row in training)
     pool = []
-    for row in ruatd(root, "val"):
+    for row in validation:
         text = row["Text"].strip()
-        if row["Class"] != "H" or row["Id"] in original_filter or key(text) in seen:
+        if row["Class"] != "H" or key(text) in seen:
             continue
         if (
             55 <= len(text) <= 145
@@ -67,8 +71,21 @@ def main():
     sample, seen = sources
     path = Path("datasets/local.csv")
     existing = path.exists() and path.stat().st_size > 0
-    done = {row["id"] for row in read(path, HEADER)} if existing else set()
-    if existing and not done:
+    saved = read(path, HEADER) if existing else []
+    if existing and not saved:
+        return
+    originals = [
+        (row["source"], row["text"]) for row in saved if row["model"] == "human"
+    ]
+    if existing and (not originals or originals != sample[: len(originals)]):
+        print(
+            "Состав исходников изменился. Для нового сбора используйте отдельную копию проекта без datasets/local.csv.",
+            file=sys.stderr,
+        )
+        return
+    done = {row["id"] for row in saved}
+    if len(done) != len(saved):
+        print("datasets/local.csv: повторяющиеся идентификаторы", file=sys.stderr)
         return
     with path.open("a", encoding="utf8", newline="") as file:
         writer = csv.writer(file)

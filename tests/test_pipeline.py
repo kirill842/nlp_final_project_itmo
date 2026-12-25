@@ -5,7 +5,7 @@ import numpy as np
 
 from analysis.evaluation import bootstrap, metrics
 from classical.features import style_features
-from corpus.generate import generate_answer
+from corpus.generate import generate_answer, sample_sources
 from corpus.ollama_client import LLAMA
 from corpus.split import complete_groups, excluded_texts
 
@@ -15,6 +15,29 @@ class DatasetTests(unittest.TestCase):
         validation = [{"Id": "1", "Text": "Первый"}, {"Id": "7", "Text": "Второй"}]
         groq = [{"id": "groq_a_1", "text": " ТЕКСТ "}]
         self.assertEqual(excluded_texts(validation, groq), {"второй", "текст"})
+
+    def test_sampling_resolves_groq_positions_before_filtering(self):
+        validation = [
+            {
+                "Id": str(i + 1),
+                "Text": f"Это достаточно длинный исходный текст из проверочной выборки номер {i}.",
+                "Class": "H",
+            }
+            for i in range(152)
+        ]
+        external = [{"id": "groq_a_1", "text": validation[2]["Text"].upper()}]
+        with (
+            patch("corpus.generate.groq", return_value=external),
+            patch(
+                "corpus.generate.ruatd",
+                side_effect=[[{"Text": "Обучение"}], validation],
+            ),
+        ):
+            sample, _ = sample_sources("data")
+        ids = {source for source, _ in sample}
+        self.assertEqual(len(ids), 150)
+        self.assertIn("1", ids)
+        self.assertFalse(ids.intersection({"2", "3"}))
 
     def test_reject_entire_source_on_overlap(self):
         rows = [
