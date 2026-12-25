@@ -5,3 +5,5 @@ data/
 checkpoint/
 *.joblib
 .neural/
+/team.csv
+/analysis/report.py
